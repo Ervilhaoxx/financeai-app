@@ -1,22 +1,35 @@
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import Markdown from "react-native-markdown-display";
+import { useTema } from "./tema";
 
 type Mensagem = { role: "user" | "assistant"; content: string };
 
-const SYSTEM_PROMPT = `Você é um assistente financeiro pessoal brasileiro, especialista em dívidas e finanças pessoais. 
-Responda sempre em português, de forma clara, empática e prática. 
-Dê conselhos concretos sobre como quitar dívidas, economizar e organizar as finanças.
-Seja direto e use exemplos em reais (R$). Máximo 3 parágrafos por resposta.`;
+const SYSTEM_PROMPT = `Você é o FinanceAI, um assistente financeiro pessoal brasileiro super inteligente e amigável. 
+Você responde qualquer pergunta que o usuário fizer, sempre em português brasileiro.
+Quando a pergunta for sobre finanças, dívidas, investimentos ou dinheiro, você dá conselhos práticos e específicos com valores em reais (R$).
+Quando a pergunta for sobre outros assuntos, você responde de forma natural e útil como um assistente geral.
+Seja direto, empático e use linguagem simples. Máximo 4 parágrafos por resposta.`;
 
-const API_KEY = process.env.EXPO_PUBLIC_CLAUDE_KEY || "";
+const API_KEY = process.env.EXPO_PUBLIC_ANTHROPIC_KEY || "";
 
 export default function Chat() {
+  const { cores } = useTema();
   const [mensagens, setMensagens] = useState<Mensagem[]>([
-    { role: "assistant", content: "Olá! Sou sua IA financeira 👋 Pode me perguntar qualquer coisa sobre suas dívidas, como economizar ou organizar seu dinheiro. Como posso te ajudar hoje?" }
+    { role: "assistant", content: "Olá! Sou o FinanceAI 👋 Pode me perguntar qualquer coisa — finanças, dívidas, investimentos, ou qualquer outro assunto. Como posso te ajudar hoje?" }
   ]);
   const [input, setInput] = useState("");
   const [carregando, setCarregando] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+
+  const markdownStyles = {
+    body: { color: cores.texto, fontSize: 14, lineHeight: 22 },
+    strong: { color: cores.texto, fontWeight: "bold" as const },
+    bullet_list: { color: cores.texto },
+    ordered_list: { color: cores.texto },
+    list_item: { color: cores.texto },
+    paragraph: { color: cores.texto, marginBottom: 4 },
+  };
 
   async function enviar() {
     if (!input.trim() || carregando) return;
@@ -46,7 +59,7 @@ export default function Chat() {
       const resposta = data.content?.[0]?.text || "Desculpe, não consegui responder agora.";
       setMensagens([...novaLista, { role: "assistant", content: resposta }]);
     } catch {
-      setMensagens([...novaLista, { role: "assistant", content: "Erro ao conectar com a IA. Tente novamente." }]);
+      setMensagens([...novaLista, { role: "assistant", content: "Erro ao conectar. Tente novamente." }]);
     } finally {
       setCarregando(false);
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
@@ -54,59 +67,66 @@ export default function Chat() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Text style={styles.titulo}>IA Financeira</Text>
-      <Text style={styles.subtitulo}>Tire suas dúvidas sobre dinheiro</Text>
+    <KeyboardAvoidingView style={[s.container, { backgroundColor: cores.bg }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <Text style={[s.titulo, { color: cores.texto }]}>FinanceAI Chat</Text>
+      <Text style={[s.subtitulo, { color: cores.textoSub }]}>Pergunte qualquer coisa</Text>
 
-      <ScrollView ref={scrollRef} style={styles.chat} contentContainerStyle={{ paddingBottom: 16 }}>
+      <ScrollView ref={scrollRef} style={s.chat} contentContainerStyle={{ paddingBottom: 16 }}>
         {mensagens.map((m, i) => (
-          <View key={i} style={[styles.balao, m.role === "user" ? styles.balaoUser : styles.balaoIA]}>
-            {m.role === "assistant" && <Text style={styles.balaoEmoji}>🤖</Text>}
-            <Text style={[styles.balaoTexto, m.role === "user" ? styles.balaoTextoUser : styles.balaoTextoIA]}>
-              {m.content}
-            </Text>
+          <View key={i} style={[s.balao, m.role === "user" ? s.balaoUser : s.balaoIA]}>
+            {m.role === "assistant" && <Text style={s.balaoEmoji}>🤖</Text>}
+            <View style={[s.balaoTexto, m.role === "user"
+              ? { backgroundColor: cores.primario, borderBottomRightRadius: 4 }
+              : { backgroundColor: cores.card, borderBottomLeftRadius: 4 }
+            ]}>
+              {m.role === "user" ? (
+                <Text style={{ color: "#ffffff", fontSize: 14 }}>{m.content}</Text>
+              ) : (
+                <Markdown style={markdownStyles}>{m.content}</Markdown>
+              )}
+            </View>
           </View>
         ))}
         {carregando && (
-          <View style={[styles.balao, styles.balaoIA]}>
-            <Text style={styles.balaoEmoji}>🤖</Text>
-            <Text style={styles.balaoTextoIA}>Pensando...</Text>
+          <View style={[s.balao, s.balaoIA]}>
+            <Text style={s.balaoEmoji}>🤖</Text>
+            <View style={[s.balaoTexto, { backgroundColor: cores.card }]}>
+              <Text style={{ color: cores.textoSub, fontSize: 14 }}>Digitando...</Text>
+            </View>
           </View>
         )}
       </ScrollView>
 
-      <View style={styles.inputArea}>
+      <View style={[s.inputArea, { borderTopColor: cores.borda }]}>
         <TextInput
-          style={styles.input}
-          placeholder="Pergunte algo sobre suas finanças..."
-          placeholderTextColor="#555577"
+          style={[s.input, { backgroundColor: cores.card, color: cores.texto, borderColor: cores.borda }]}
+          placeholder="Pergunte qualquer coisa..."
+          placeholderTextColor={cores.textoSub}
           value={input}
           onChangeText={setInput}
           onSubmitEditing={enviar}
           multiline
         />
-        <TouchableOpacity style={styles.botaoEnviar} onPress={enviar}>
-          <Text style={styles.botaoEnviarTexto}>↑</Text>
+        <TouchableOpacity style={[s.botaoEnviar, { backgroundColor: cores.primario }]} onPress={enviar}>
+          <Text style={s.botaoEnviarTexto}>↑</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f1a", padding: 24, paddingBottom: 0 },
-  titulo: { fontSize: 28, fontWeight: "bold", color: "#ffffff", marginTop: 60 },
-  subtitulo: { fontSize: 14, color: "#8888aa", marginTop: 4, marginBottom: 16 },
+const s = StyleSheet.create({
+  container: { flex: 1, padding: 24, paddingBottom: 0 },
+  titulo: { fontSize: 28, fontWeight: "bold", marginTop: 60 },
+  subtitulo: { fontSize: 14, marginTop: 4, marginBottom: 16 },
   chat: { flex: 1 },
   balao: { flexDirection: "row", gap: 8, marginBottom: 12, alignItems: "flex-start" },
   balaoUser: { justifyContent: "flex-end" },
   balaoIA: { justifyContent: "flex-start" },
   balaoEmoji: { fontSize: 20, marginTop: 2 },
-  balaoTexto: { maxWidth: "80%", borderRadius: 16, padding: 14, fontSize: 14, lineHeight: 22 },
-  balaoTextoUser: { backgroundColor: "#6c63ff", color: "#ffffff", borderBottomRightRadius: 4 },
-  balaoTextoIA: { backgroundColor: "#1a1a2e", color: "#ddddee", borderBottomLeftRadius: 4 },
-  inputArea: { flexDirection: "row", gap: 10, paddingVertical: 16, alignItems: "flex-end" },
-  input: { flex: 1, backgroundColor: "#1a1a2e", borderRadius: 14, padding: 14, color: "#ffffff", fontSize: 14, maxHeight: 100, borderWidth: 1, borderColor: "#2a2a3e" },
-  botaoEnviar: { width: 48, height: 48, backgroundColor: "#6c63ff", borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  balaoTexto: { maxWidth: "80%", borderRadius: 16, padding: 14 },
+  inputArea: { flexDirection: "row", gap: 10, paddingVertical: 16, alignItems: "flex-end", borderTopWidth: 1 },
+  input: { flex: 1, borderRadius: 14, padding: 14, fontSize: 14, maxHeight: 100, borderWidth: 1 },
+  botaoEnviar: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   botaoEnviarTexto: { color: "#ffffff", fontSize: 22, fontWeight: "bold" },
 });
